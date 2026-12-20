@@ -2,54 +2,58 @@
 
 **Forget gaming in Windows. We're gaming in legacy BIOS mode.**
 
-An early-stage x86-64 gaming system. The current milestone is establishing a reliable GRUB 2 BIOS boot environment; the GameLoader kernel and game runtime come next.
+An early-stage x86-64 gaming system. The current milestone is establishing a GRUB 2 BIOS boot environment; the GameLoader kernel and game runtime come next.
 
-## Current boot design
+## Disk design
 
 - Firmware: legacy BIOS / CSM.
-- Bootloader: GNU GRUB 2, BIOS El Torito boot.
-- Boot medium: partitionless ISO 9660 image; no disk partition table is used.
-- Save storage: separate 1 GiB virtual QCOW2 disk, dynamically allocated as data is written.
-- GRUB loads from the ISO. The save disk is attached separately for GameLoader to initialize and use.
-- GameLoader will need its own storage interface after GRUB hands over control.
+- Bootloader: GNU GRUB 2 (i386-pc).
+- Main artifact: one growable QCOW2 virtual hard disk.
+- Filesystem: one EXT2 filesystem occupying the whole disk.
+- Partition table: none (no MBR/GPT partition entries).
+- Default virtual capacity: 1 GiB. QCOW2 allocates host storage as data is written.
+- Save data lives on the same disk at /boot/gameloader/saves/.
 
-The first milestone deliberately stops in GRUB after printing a serial marker. It does not yet load a GameLoader kernel.
+The image is a hard-disk image, not an ISO. QEMU attaches it as an IDE disk and boots from it.
 
-## Boot image contents
+## GRUB installation note
 
-- `/boot/grub/grub.cfg`: GRUB menu configuration.
-- `/boot/gameloader/games/`: future game image directory.
+GRUB normally embeds core.img in an unpartitioned embedding area. A partitionless disk with a filesystem occupying the whole device has no such area. This build therefore uses GRUB's documented blocklist fallback (grub-install --force) and marks core.img immutable after installation.
 
-## Save disk
+This is a deliberate trade-off to keep the disk partitionless. GRUB documents this fallback as fragile: filesystem changes that relocate the core.img blocks can break booting. Keep the immutable flag in place and rebuild the image if the GRUB core needs updating.
 
-The build creates `build/save-data.qcow2` with a 1 GiB virtual capacity and no preallocation. Its physical file starts small and grows as data is written, up to the virtual capacity.
+## Disk contents
 
-The QCOW2 disk is initially blank. GameLoader will be responsible for detecting it, initializing its filesystem, and managing save files. It is a separate virtual disk, not a partition inside the boot ISO.
+- /boot/grub/grub.cfg: GRUB menu configuration.
+- /boot/grub/i386-pc/core.img: GRUB BIOS core image.
+- /boot/gameloader/games/: future game payload directory.
+- /boot/gameloader/saves/: save-data directory.
+
+GRUB currently prints a serial marker and halts. It does not yet load GameLoader. After the kernel takes control, GameLoader will need its own disk and EXT2 access code; GRUB's filesystem drivers do not remain available automatically.
 
 ## Build and test
 
 On Ubuntu/Debian, install:
 
 ```sh
-sudo apt-get install grub-pc-bin grub-common xorriso qemu-utils qemu-system-x86
+sudo apt-get install grub-pc-bin grub-common e2fsprogs util-linux qemu-utils qemu-system-x86
 ```
 
-Build the BIOS boot ISO and save disk:
+Build the 1 GiB growable QCOW2 disk:
 
 ```sh
 bash grub/build.sh
 ```
 
-Boot-test the ISO with the save disk attached:
+Boot-test it in QEMU:
 
 ```sh
 bash grub/test-qemu.sh
 ```
 
-Outputs:
+Output:
 
-- `build/bootable-gaming.iso`
-- `build/save-data.qcow2`
-- `build/qemu-serial.log`
+- build/bootable-gaming.qcow2
+- build/qemu-serial.log
 
-GitHub Actions builds both images and checks that GRUB reaches its serial boot marker with the QCOW2 disk attached.
+Set DISK_SIZE when building to change the virtual capacity, for example DISK_SIZE=2G bash grub/build.sh.
