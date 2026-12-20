@@ -13,6 +13,15 @@ static inline void outw(uint16_t p,uint16_t v){__asm__ volatile("outw %0,%1"::"a
 static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
 static inline uint16_t inw(uint16_t p){uint16_t v;__asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p));return v;}
 static void serial_debug(const char*s){while(*s){while(!(inb(0x3FD)&0x20))__asm__ volatile("pause");outb(0x3F8,uint8_t(*s++));}}
+static void serial_hex32(uint32_t v){
+ static const char digits[]="0123456789ABCDEF";
+ serial_debug("0x");
+ for(int shift=28;shift>=0;shift-=4){
+  while(!(inb(0x3FD)&0x20))__asm__ volatile("pause");
+  outb(0x3F8,uint8_t(digits[(v>>shift)&15]));
+ }
+ serial_debug("\\n");
+}
 static uint16_t u16(const uint8_t*p){return uint16_t(p[0])|(uint16_t(p[1])<<8);}
 static uint32_t u32(const uint8_t*p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
 static void p16(uint8_t*p,uint16_t v){p[0]=uint8_t(v);p[1]=uint8_t(v>>8);}
