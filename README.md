@@ -9,23 +9,24 @@ An early-stage x86-64 gaming system. The current milestone is establishing a GRU
 - Firmware: legacy BIOS / CSM.
 - Bootloader: GNU GRUB 2 (i386-pc).
 - Main artifact: one growable QCOW2 virtual hard disk.
-- Filesystem: one EXT2 filesystem occupying the whole disk.
-- Partition table: none (no MBR/GPT partition entries).
+- Partition table: MBR (DOS).
+- Partitions: one bootable Linux partition (type 0x83), starting at the 1 MiB boundary.
+- Filesystem: EXT2 on the single partition.
 - Default virtual capacity: 1 GiB. QCOW2 allocates host storage as data is written.
-- Save data lives on the same disk at /boot/gameloader/saves/.
+- Save data lives on the same filesystem at /boot/gameloader/saves/.
 
 The image is a hard-disk image, not an ISO. QEMU attaches it as an IDE disk and boots from it.
 
-## GRUB installation note
+## GRUB installation
 
-GRUB normally embeds core.img in an unpartitioned embedding area. A partitionless disk with a filesystem occupying the whole device has no such area. This build therefore uses GRUB's documented blocklist fallback (grub-install --force) and marks core.img immutable after installation.
-
-This is a deliberate trade-off to keep the disk partitionless. GRUB documents this fallback as fragile: filesystem changes that relocate the core.img blocks can break booting. Keep the immutable flag in place and rebuild the image if the GRUB core needs updating.
+The MBR boot code loads GRUB's embedded core image from the unpartitioned space between the MBR and the first partition. The EXT2 filesystem lives inside partition 1. This gives GRUB a proper embedding area and avoids the fragile filesystem-blocklist fallback used by the previous partitionless layout.
 
 ## Disk contents
 
+- MBR: GRUB BIOS boot code.
+- Post-MBR gap: embedded GRUB core image.
+- Partition 1: EXT2 filesystem.
 - /boot/grub/grub.cfg: GRUB menu configuration.
-- /boot/grub/i386-pc/core.img: GRUB BIOS core image.
 - /boot/gameloader/games/: future game payload directory.
 - /boot/gameloader/saves/: save-data directory.
 
@@ -50,6 +51,8 @@ Boot-test it in QEMU:
 ```sh
 bash grub/test-qemu.sh
 ```
+
+The test checks the MBR partition type and boots the image using legacy BIOS.
 
 Output:
 
