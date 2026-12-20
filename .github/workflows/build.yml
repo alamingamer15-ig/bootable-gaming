@@ -2,9 +2,9 @@ name: Build and test QCOW2 disk
 on:
   push:
     branches: [main]
-    paths: ["grub/**", "Games/**", "README.md", ".github/workflows/build.yml"]
+    paths: ["grub/**", "GameLoader/**", "Games/**", "README.md", ".github/workflows/build.yml"]
   pull_request:
-    paths: ["grub/**", "Games/**", "README.md", ".github/workflows/build.yml"]
+    paths: ["grub/**", "GameLoader/**", "Games/**", "README.md", ".github/workflows/build.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install GRUB and disk-image tools
+      - name: Install kernel, GRUB and disk-image tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes grub-pc-bin grub-common e2fsprogs util-linux qemu-utils qemu-system-x86
+          sudo apt-get install --yes nasm g++ binutils grub-pc-bin grub-common e2fsprogs util-linux qemu-utils qemu-system-x86
       - name: Build bootable QCOW2 disk
         run: bash grub/build.sh
       - name: Test legacy BIOS boot in QEMU

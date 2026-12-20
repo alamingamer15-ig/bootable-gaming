@@ -19,10 +19,9 @@ cleanup() {
   rm -f "$RAW"
 }
 trap cleanup EXIT
-# Create an MBR with one bootable Linux partition, starting at 1 MiB.
+bash "$ROOT/GameLoader/build.sh"
 truncate -s "$DISK_SIZE" "$RAW"
 printf 'label: dos\nunit: sectors\n\nstart=2048, type=83, bootable\n' | sudo sfdisk "$RAW"
-# Attach with partition scanning so the kernel exposes /dev/loopNp1.
 LOOP="$(sudo losetup --find --show --partscan "$RAW")"
 PART="${LOOP}p1"
 for _ in {1..50}; do
@@ -34,8 +33,8 @@ sudo mkfs.ext2 -F -L BOOTABLE_GAMING "$PART"
 sudo mount "$PART" "$MOUNT"
 sudo mkdir -p "$MOUNT/boot/grub" "$MOUNT/boot/gameloader/games" "$MOUNT/boot/gameloader/saves"
 sudo install -m 0644 "$ROOT/grub/grub.cfg" "$MOUNT/boot/grub/grub.cfg"
-# GRUB embeds core.img in the MBR gap before partition 1; no blocklists needed.
-sudo grub-install --target=i386-pc --boot-directory="$MOUNT/boot" --recheck --modules="biosdisk part_msdos ext2 normal configfile serial terminal" "$LOOP"
+sudo install -m 0644 "$OUT/gameloader/kernel.elf" "$MOUNT/boot/gameloader/kernel.elf"
+sudo grub-install --target=i386-pc --boot-directory="$MOUNT/boot" --recheck --modules="biosdisk part_msdos ext2 multiboot2 normal configfile serial terminal" "$LOOP"
 sync
 sudo umount "$MOUNT"
 sudo losetup -d "$LOOP"

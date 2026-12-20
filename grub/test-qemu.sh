@@ -27,9 +27,14 @@ timeout 12s qemu-system-x86_64 \
 STATUS=$?
 set -e
 if ! grep -q "GAMELOADER_GRUB_BOOT_OK" "$LOG"; then
-  echo "GRUB did not reach its serial boot marker (QEMU status: $STATUS)." >&2
+  echo "GRUB did not reach its boot marker (QEMU status: $STATUS)." >&2
   cat "$LOG" >&2 || true
   exit 1
 fi
-echo "PASS: MBR + EXT2 partition booted through GRUB in legacy BIOS QEMU."
+if ! grep -q "GAMELOADER_KERNEL_OK" "$LOG"; then
+  echo "GameLoader kernel did not reach its success marker (QEMU status: $STATUS)." >&2
+  cat "$LOG" >&2 || true
+  exit 1
+fi
+echo "PASS: GRUB loaded GameLoader and the x86-64 kernel reached long mode."
 cat "$LOG"
