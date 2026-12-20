@@ -38,14 +38,6 @@ void serial_write(const char* text) {
         serial_putc(*text++);
     }
 }
-
-void serial_hex(uint32_t value) {
-    static constexpr char digits[] = "0123456789ABCDEF";
-    serial_write("0x");
-    for (int shift = 28; shift >= 0; shift -= 4) {
-        serial_putc(digits[(value >> shift) & 0xF]);
-    }
-}
 }
 
 extern "C" [[noreturn]] void kernel_main(uint32_t boot_magic, uint32_t boot_info) {
@@ -53,11 +45,6 @@ extern "C" [[noreturn]] void kernel_main(uint32_t boot_magic, uint32_t boot_info
     serial_write("\nGameLoader kernel entered.\n");
     serial_write("Boot protocol: Multiboot2\n");
     serial_write("Architecture: x86_64 long mode\n");
-    serial_write("Multiboot2 magic: ");
-    serial_hex(boot_magic);
-    serial_write("\nMultiboot2 info: ");
-    serial_hex(boot_info);
-    serial_write("\n");
 
     if (boot_magic != 0x36D76289) {
         serial_write("ERROR: invalid Multiboot2 boot magic.\n");
@@ -66,6 +53,8 @@ extern "C" [[noreturn]] void kernel_main(uint32_t boot_magic, uint32_t boot_info
         }
     }
 
+    (void)boot_info;
+    serial_write("Multiboot2 handoff validated.\n");
     serial_write("GAMELOADER_KERNEL_OK\n");
     serial_write("GameLoader has control.\n");
 

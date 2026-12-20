@@ -22,7 +22,6 @@ _start32:
     mov [mb_info], ebx
     mov esp, boot_stack_top
 
-    ; Confirm CPUID is available.
     pushfd
     pop eax
     mov ecx, eax
@@ -35,7 +34,6 @@ _start32:
     test eax, 1 << 21
     jz boot_failure
 
-    ; Confirm extended CPUID reports long-mode support.
     mov eax, 0x80000000
     cpuid
     cmp eax, 0x80000001
@@ -67,11 +65,9 @@ _start32:
     mov [pml4_table], eax
     mov dword [pml4_table + 4], 0
 
-    ; Enable PAE, load our page tables, then enable long mode.
     mov eax, cr4
     or eax, 1 << 5
     mov cr4, eax
-
     mov eax, pml4_table
     mov cr3, eax
 
@@ -106,7 +102,6 @@ long_mode_start:
     mov rsp, boot_stack_top
     and rsp, -16
     xor rbp, rbp
-
     mov edi, [rel mb_magic]
     mov esi, [rel mb_info]
     call kernel_main
@@ -127,15 +122,15 @@ gdt64:
     dd gdt64
 
 section .bss
-align 8
+alignb 8
 mb_magic: resd 1
 mb_info:  resd 1
 
-align 4096
+alignb 4096
 pml4_table:               resq 512
 page_directory_pointer:   resq 512
 page_directory:           resq 512
 
-align 16
+alignb 16
 boot_stack:     resb 16384
 boot_stack_top:
