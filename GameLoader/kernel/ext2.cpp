@@ -12,6 +12,7 @@ static inline void outb(uint16_t p,uint8_t v){__asm__ volatile("outb %0,%1"::"a"
 static inline void outw(uint16_t p,uint16_t v){__asm__ volatile("outw %0,%1"::"a"(v),"Nd"(p));}
 static inline uint8_t inb(uint16_t p){uint8_t v;__asm__ volatile("inb %1,%0":"=a"(v):"Nd"(p));return v;}
 static inline uint16_t inw(uint16_t p){uint16_t v;__asm__ volatile("inw %1,%0":"=a"(v):"Nd"(p));return v;}
+static void serial_debug(const char*s){while(*s){while(!(inb(0x3FD)&0x20))__asm__ volatile("pause");outb(0x3F8,uint8_t(*s++));}}
 static uint16_t u16(const uint8_t*p){return uint16_t(p[0])|(uint16_t(p[1])<<8);}
 static uint32_t u32(const uint8_t*p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
 static void p16(uint8_t*p,uint16_t v){p[0]=uint8_t(v);p[1]=uint8_t(v>>8);}
@@ -247,16 +248,22 @@ static bool create_file(const char*path,uint32_t*out){
 
 namespace ext2 {
 bool mount(){
- mounted=false;uint8_t mbr[512];
- if(!read_sector(0,mbr)||mbr[510]!=0x55||mbr[511]!=0xAA)return false;
- part_lba=0;for(uint32_t i=0;i<4;++i){const uint8_t*e=mbr+446+i*16;if(e[4]==0x83){part_lba=u32(e+8);break;}}
- if(!part_lba||!disk_read(uint64_t(part_lba)*512+1024,super_buf,sizeof(super_buf))||u16(super_buf+56)!=MAGIC)return false;
- uint32_t log=u32(super_buf+24);if(log>2)return false;block_size=1024U<<log;
+ mounted=false;serial_debug("EXT2_MOUNT_BEGIN\n");uint8_t mbr[512];
+ if(!read_sector(0,mbr)){serial_debug("EXT2_MBR_READ_FAIL\n");return false;}
+ if(mbr[510]!=0x55||mbr[511]!=0xAA){serial_debug("EXT2_MBR_SIG_FAIL\n");return false;}
+ serial_debug("EXT2_MBR_OK\n");part_lba=0;
+ for(uint32_t i=0;i<4;++i){const uint8_t*e=mbr+446+i*16;if(e[4]==0x83){part_lba=u32(e+8);break;}}
+ if(!part_lba){serial_debug("EXT2_PARTITION_FAIL\n");return false;}
+ serial_debug("EXT2_PARTITION_OK\n");
+ if(!disk_read(uint64_t(part_lba)*512+1024,super_buf,sizeof(super_buf))){serial_debug("EXT2_SB_READ_FAIL\n");return false;}
+ if(u16(super_buf+56)!=MAGIC){serial_debug("EXT2_MAGIC_FAIL\n");return false;}
+ serial_debug("EXT2_SB_OK\n");
+ uint32_t log=u32(super_buf+24);if(log>2){serial_debug("EXT2_BLOCKSIZE_FAIL\n");return false;}block_size=1024U<<log;
  blocks_per_group=u32(super_buf+32);inodes_per_group=u32(super_buf+40);total_blocks=u32(super_buf+4);total_inodes=u32(super_buf);
  first_data_block=u32(super_buf+20);inode_size=u32(super_buf+76)?u16(super_buf+88):128;first_ino=u32(super_buf+84);
- if(!blocks_per_group||!inodes_per_group||!total_blocks||!total_inodes||inode_size<128||inode_size>256||(inode_size&3))return false;
+ if(!blocks_per_group||!inodes_per_group||!total_blocks||!total_inodes||inode_size<128||inode_size>256||(inode_size&3)){serial_debug("EXT2_GEOMETRY_FAIL\n");return false;}
  groups=(total_blocks-first_data_block+blocks_per_group-1)/blocks_per_group;
- group_desc_block=first_data_block+1;mounted=true;return true;
+ group_desc_block=first_data_block+1;mounted=true;serial_debug("EXT2_MOUNT_DONE\n");return true;
 }
 bool read_file(const char*path,void*dst,size_t cap,size_t*done){
  if(done)*done=0;if(!mounted||!path||!dst)return false;uint32_t number;
