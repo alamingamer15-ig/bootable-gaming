@@ -7,42 +7,49 @@ An early-stage x86-64 gaming system. The current milestone is establishing a rel
 ## Current boot design
 
 - Firmware: legacy BIOS / CSM.
-- Bootloader: GNU GRUB 2, installed for `i386-pc`.
-- Disk: 64 MiB raw USB-style disk image with an MBR partition table.
-- Filesystem: EXT2, labelled `GAME_PARTITION`.
-- GRUB modules: BIOS disk, MBR partition map, EXT2, normal menu, serial terminal.
-- GRUB remains responsible for boot-time filesystem access. GameLoader will receive the required boot information and will need its own storage interface after GRUB hands over control.
+- Bootloader: GNU GRUB 2, BIOS El Torito boot.
+- Boot medium: partitionless ISO 9660 image; no disk partition table is used.
+- Save storage: separate 1 GiB virtual QCOW2 disk, dynamically allocated as data is written.
+- GRUB loads from the ISO. The save disk is attached separately for GameLoader to initialize and use.
+- GameLoader will need its own storage interface after GRUB hands over control.
 
 The first milestone deliberately stops in GRUB after printing a serial marker. It does not yet load a GameLoader kernel.
 
-## Disk layout
+## Boot image contents
 
-- LBA 0: GRUB BIOS boot code / MBR.
-- LBA 2048 onward: EXT2 `GAME_PARTITION`.
 - `/boot/grub/grub.cfg`: GRUB menu configuration.
 - `/boot/gameloader/games/`: future game image directory.
-- `/boot/gameloader/saves/`: future save directory.
+
+## Save disk
+
+The build creates `build/save-data.qcow2` with a 1 GiB virtual capacity and no preallocation. Its physical file starts small and grows as data is written, up to the virtual capacity.
+
+The QCOW2 disk is initially blank. GameLoader will be responsible for detecting it, initializing its filesystem, and managing save files. It is a separate virtual disk, not a partition inside the boot ISO.
 
 ## Build and test
 
 On Ubuntu/Debian, install:
 
 ```sh
-sudo apt-get install grub-pc-bin grub-common e2fsprogs fdisk util-linux qemu-system-x86
+sudo apt-get install grub-pc-bin grub-common xorriso qemu-utils qemu-system-x86
 ```
 
-Build the raw BIOS disk image:
+Build the BIOS boot ISO and save disk:
 
 ```sh
 bash grub/build.sh
 ```
 
-Boot-test it in QEMU:
+Boot-test the ISO with the save disk attached:
 
 ```sh
 bash grub/test-qemu.sh
 ```
 
-Output: `build/bootable-gaming.img`.
+Outputs:
 
-GitHub Actions builds the image and checks that GRUB reaches its serial boot marker. The same image can later be written to a USB drive; it is not a CD image.
+- `build/bootable-gaming.iso`
+- `build/save-data.qcow2`
+- `build/qemu-serial.log`
+
+GitHub Actions builds both images and checks that GRUB reaches its serial boot marker with the QCOW2 disk attached.

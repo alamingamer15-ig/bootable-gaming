@@ -1,4 +1,4 @@
-name: Build GRUB BIOS image
+name: Build GRUB BIOS boot media
 on:
   push:
     branches: [main]
@@ -24,17 +24,18 @@ jobs:
       - name: Install GRUB and test tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes grub-pc-bin grub-common e2fsprogs fdisk util-linux qemu-system-x86
-      - name: Build BIOS disk image
+          sudo apt-get install --yes grub-pc-bin grub-common xorriso qemu-utils qemu-system-x86
+      - name: Build BIOS boot ISO and save disk
         run: bash grub/build.sh
       - name: Test GRUB boot in QEMU
         run: bash grub/test-qemu.sh
-      - name: Upload disk image and serial log
+      - name: Upload boot media, save disk and serial log
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: bootable-gaming-grub-bios
+          name: bootable-gaming-bios
           path: |
-            build/bootable-gaming.img
+            build/bootable-gaming.iso
+            build/save-data.qcow2
             build/qemu-serial.log
           if-no-files-found: ignore
