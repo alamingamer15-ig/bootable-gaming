@@ -10,7 +10,7 @@ cleanup(){ if mountpoint -q "$MOUNT"; then sudo umount "$MOUNT" || true; fi; if 
 trap cleanup EXIT
 bash "$ROOT/GameLoader/build.sh"
 truncate -s "$DISK_SIZE" "$RAW"
-printf 'label: dos\nunit: sectors\n\nstart=2048, type=83, bootable\n' | sudo sfdisk "$RAW"
+printf 'label: dos\\nunit: sectors\\n\\nstart=2048, type=83, bootable\\n' | sudo sfdisk "$RAW"
 LOOP="$(sudo losetup --find --show --partscan "$RAW")"; PART="${LOOP}p1"
 for _ in {1..50}; do [[ -b "$PART" ]] && break; sleep 0.1; done
 [[ -b "$PART" ]] || { echo "Partition device was not created: $PART" >&2; exit 1; }
