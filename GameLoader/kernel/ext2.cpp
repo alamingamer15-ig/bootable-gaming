@@ -258,12 +258,12 @@ bool mount(){
  if(!disk_read(uint64_t(part_lba)*512+1024,super_buf,sizeof(super_buf))){serial_debug("EXT2_SB_READ_FAIL\n");return false;}
  if(u16(super_buf+56)!=MAGIC){serial_debug("EXT2_MAGIC_FAIL\n");return false;}
  serial_debug("EXT2_SB_OK\n");
- uint32_t log=u32(super_buf+24);if(log>2){serial_debug("EXT2_BLOCKSIZE_FAIL\n");return false;}block_size=1024U<<log;
+ uint32_t log=u32(super_buf+24);serial_debug("EXT2_FIELDS_BEGIN\n");if(log>2){serial_debug("EXT2_BLOCKSIZE_FAIL\n");return false;}block_size=1024U<<log;
  blocks_per_group=u32(super_buf+32);inodes_per_group=u32(super_buf+40);total_blocks=u32(super_buf+4);total_inodes=u32(super_buf);
  first_data_block=u32(super_buf+20);inode_size=u32(super_buf+76)?u16(super_buf+88):128;first_ino=u32(super_buf+84);
- if(!blocks_per_group||!inodes_per_group||!total_blocks||!total_inodes||inode_size<128||inode_size>256||(inode_size&3)){serial_debug("EXT2_GEOMETRY_FAIL\n");return false;}
- groups=(total_blocks-first_data_block+blocks_per_group-1)/blocks_per_group;
- group_desc_block=first_data_block+1;mounted=true;serial_debug("EXT2_MOUNT_DONE\n");return true;
+ serial_debug("EXT2_FIELDS_OK\n");if(!blocks_per_group||!inodes_per_group||!total_blocks||!total_inodes||inode_size<128||inode_size>256||(inode_size&3)){serial_debug("EXT2_GEOMETRY_FAIL\n");return false;}
+ serial_debug("EXT2_GEOMETRY_OK\n");groups=(total_blocks-first_data_block+blocks_per_group-1)/blocks_per_group;
+ serial_debug("EXT2_GROUPS_OK\n");group_desc_block=first_data_block+1;mounted=true;serial_debug("EXT2_MOUNT_DONE\n");return true;
 }
 bool read_file(const char*path,void*dst,size_t cap,size_t*done){
  if(done)*done=0;if(!mounted||!path||!dst)return false;uint32_t number;
