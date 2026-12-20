@@ -10,7 +10,7 @@ sfdisk --json "$RAW" | grep -q '"type": "83"' || { echo "Expected an MBR Linux (
 rm -f "$LOG"; set +e
 timeout 12s qemu-system-x86_64 -machine pc -m 128M -drive "file=$IMAGE,format=qcow2,if=ide" -boot c -display none -monitor none -serial "file:$LOG" -no-reboot
 STATUS=$?; set -e
-for marker in GAMELOADER_GRUB_BOOT_OK GAMELOADER_KERNEL_OK EXT2_MOUNT_OK EXT2_READ_OK; do
+for marker in GAMELOADER_GRUB_BOOT_OK EXT2_MOUNT_OK EXT2_WRITE_OK EXT2_READBACK_OK GAMELOADER_KERNEL_OK; do
  if ! grep -q "$marker" "$LOG"; then echo "Missing boot marker $marker (QEMU status: $STATUS)." >&2; cat "$LOG" >&2 || true; exit 1; fi
 done
-echo "PASS: GameLoader mounted EXT2 with ATA PIO and read a file."; cat "$LOG"
+echo "PASS: GameLoader mounted EXT2, created/wrote a file, and verified readback."; cat "$LOG"
