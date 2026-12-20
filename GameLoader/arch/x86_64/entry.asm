@@ -1,4 +1,4 @@
-BITS 32
+[BITS 32]
 
 section .multiboot2 align=8
 align 8
