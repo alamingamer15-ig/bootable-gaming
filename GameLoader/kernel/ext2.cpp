@@ -258,10 +258,34 @@ bool mount(){
  if(!disk_read(uint64_t(part_lba)*512+1024,super_buf,sizeof(super_buf))){serial_debug("EXT2_SB_READ_FAIL\n");return false;}
  if(u16(super_buf+56)!=MAGIC){serial_debug("EXT2_MAGIC_FAIL\n");return false;}
  serial_debug("EXT2_SB_OK\n");
- uint32_t log=u32(super_buf+24);serial_debug("EXT2_FIELDS_BEGIN\n");if(log>2){serial_debug("EXT2_BLOCKSIZE_FAIL\n");return false;}block_size=1024U<<log;
- blocks_per_group=u32(super_buf+32);inodes_per_group=u32(super_buf+40);total_blocks=u32(super_buf+4);total_inodes=u32(super_buf);
- first_data_block=u32(super_buf+20);inode_size=u32(super_buf+76)?u16(super_buf+88):128;first_ino=u32(super_buf+84);
- serial_debug("EXT2_FIELDS_OK\n");if(!blocks_per_group||!inodes_per_group||!total_blocks||!total_inodes||inode_size<128||inode_size>256||(inode_size&3)){serial_debug("EXT2_GEOMETRY_FAIL\n");return false;}
+ serial_debug("EXT2_FIELDS_BEGIN\n");
+ const uint32_t revision=u32(super_buf+76);
+ serial_debug("EXT2_REV_READ\n");
+ const uint32_t log=u32(super_buf+24);
+ serial_debug("EXT2_LOG_READ\n");
+ if(log>2){serial_debug("EXT2_BLOCKSIZE_FAIL\n");return false;}
+ block_size=1024U<<log;
+ serial_debug("EXT2_BLOCKSIZE_SET\n");
+ total_inodes=u32(super_buf+0);
+ serial_debug("EXT2_INODES_READ\n");
+ total_blocks=u32(super_buf+4);
+ serial_debug("EXT2_BLOCKS_READ\n");
+ first_data_block=u32(super_buf+20);
+ serial_debug("EXT2_FIRST_DATA_READ\n");
+ blocks_per_group=u32(super_buf+32);
+ serial_debug("EXT2_BPG_READ\n");
+ inodes_per_group=u32(super_buf+40);
+ serial_debug("EXT2_IPG_READ\n");
+ if(revision==0){inode_size=128;first_ino=11;}
+ else {inode_size=u16(super_buf+88);first_ino=u32(super_buf+84);}
+ serial_debug("EXT2_INODE_FIELDS_READ\n");
+ serial_debug("EXT2_FIELDS_OK\n");
+ if(!blocks_per_group||!inodes_per_group||!total_blocks||!total_inodes||
+    inode_size<128||inode_size>block_size||(inode_size&(inode_size-1))||
+    blocks_per_group>block_size*8U||inodes_per_group>block_size*8U||
+    total_blocks<=first_data_block){
+  serial_debug("EXT2_GEOMETRY_FAIL\n");return false;
+ }
  serial_debug("EXT2_GEOMETRY_OK\n");groups=(total_blocks-first_data_block+blocks_per_group-1)/blocks_per_group;
  serial_debug("EXT2_GROUPS_OK\n");group_desc_block=first_data_block+1;mounted=true;serial_debug("EXT2_MOUNT_DONE\n");return true;
 }
