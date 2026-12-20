@@ -1,39 +1,48 @@
 # bootable-gaming
 
-**Forget gaming in Windows. We're gaming in firmware.**
+**Forget gaming in Windows. We're gaming in legacy BIOS mode.**
 
-An early-stage standalone x86-64 game loader for legacy BIOS / CSM. This is not an operating system.
+An early-stage x86-64 gaming system. The current milestone is establishing a reliable GRUB 2 BIOS boot environment; the GameLoader kernel and game runtime come next.
 
-## Raw USB disk layout
+## Current boot design
 
-- LBA 0: 512-byte MBR boot sector.
-- LBA 1–128: second-stage loader area (up to 64 KiB), loaded in two BIOS EDD chunks.
-- LBA 2048 onward: EXT2 partition (MBR type 0x83).
+- Firmware: legacy BIOS / CSM.
+- Bootloader: GNU GRUB 2, installed for `i386-pc`.
+- Disk: 64 MiB raw USB-style disk image with an MBR partition table.
+- Filesystem: EXT2, labelled `GAME_PARTITION`.
+- GRUB modules: BIOS disk, MBR partition map, EXT2, normal menu, serial terminal.
+- GRUB remains responsible for boot-time filesystem access. GameLoader will receive the required boot information and will need its own storage interface after GRUB hands over control.
 
-The image is a raw 64 MiB disk image intended for writing directly to a USB drive, not a CD image.
+The first milestone deliberately stops in GRUB after printing a serial marker. It does not yet load a GameLoader kernel.
 
-## USB storage and EXT2
+## Disk layout
 
-Runtime block I/O uses BIOS Enhanced Disk Drive services (INT 13h extensions). The MBR preserves the BIOS boot-drive number, and the 64-bit loader temporarily transitions through protected mode to real mode for each EDD sector request. A low-memory bounce buffer is used for BIOS compatibility. This allows the same BIOS-visible USB mass-storage device used to boot the loader to serve as the EXT2 disk; it does not depend on the USB device appearing as a legacy IDE primary master.
+- LBA 0: GRUB BIOS boot code / MBR.
+- LBA 2048 onward: EXT2 `GAME_PARTITION`.
+- `/boot/grub/grub.cfg`: GRUB menu configuration.
+- `/boot/gameloader/games/`: future game image directory.
+- `/boot/gameloader/saves/`: future save directory.
 
-EDD support is a firmware capability: the machine's BIOS/CSM must expose the boot device through INT 13h extensions and support 64-bit LBA packets. This is not a native xHCI/USB host-controller driver, and it cannot access a device that firmware does not expose after boot.
+## Build and test
 
-The filesystem implementation is lwext4, vendored from https://github.com/gkostka/lwext4, configured for EXT2 only. EXT3/EXT4-only implementation modules (including the upstream GPLv2-only extent and xattr source files) are not included. The copied lwext4 source/header files retain their upstream BSD-3-Clause notices. See `GameLoader/fs/lwext4/README.md` and `LICENSES/BSD-3-Clause.txt`. The rest of this repository remains under its existing GPL-3.0 license.
+On Ubuntu/Debian, install:
 
-The EXT2 driver has a limited feature set and should not be trusted with valuable save data until its write paths and crash consistency have been audited and tested.
+```sh
+sudo apt-get install grub-pc-bin grub-common e2fsprogs fdisk util-linux qemu-system-x86
+```
 
-## Files
+Build the raw BIOS disk image:
 
-/boot/gameloader/games/*.bin
-/boot/gameloader/saves/
+```sh
+bash grub/build.sh
+```
 
-Game files are copied from Games/*.bin. Current runtime mounts EXT2 and verifies the games directory. Directory enumeration, game loading, and handoff remain future work.
+Boot-test it in QEMU:
 
-## Build
+```sh
+bash grub/test-qemu.sh
+```
 
-Requirements: NASM, Clang, LLD, LLVM objcopy, Make, e2fsprogs, util-linux, sudo, and QEMU.
+Output: `build/bootable-gaming.img`.
 
-    make -C GameLoader CC=clang LD=ld.lld OBJCOPY=llvm-objcopy
-    make -C GameLoader test
-
-Output: GameLoader/build/bios.img (64 MiB raw disk image).
+GitHub Actions builds the image and checks that GRUB reaches its serial boot marker. The same image can later be written to a USB drive; it is not a CD image.
