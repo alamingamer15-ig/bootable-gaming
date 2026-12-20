@@ -20,7 +20,7 @@ static void serial_hex32(uint32_t v){
   while(!(inb(0x3FD)&0x20))__asm__ volatile("pause");
   outb(0x3F8,uint8_t(digits[(v>>shift)&15]));
  }
- serial_debug("\\n");
+ serial_debug("\n");
 }
 static uint16_t u16(const uint8_t*p){return uint16_t(p[0])|(uint16_t(p[1])<<8);}
 static uint32_t u32(const uint8_t*p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(uint32_t(p[2])<<16)|(uint32_t(p[3])<<24);}
@@ -272,9 +272,13 @@ bool mount(){
  serial_debug("EXT2_REV_READ\n");
  const uint32_t log=u32(super_buf+24);
  serial_debug("EXT2_LOG_READ\n");
+ serial_hex32(log);
  if(log>2){serial_debug("EXT2_BLOCKSIZE_FAIL\n");return false;}
- block_size=1024U<<log;
+ block_size=1024U;
+ if(log==1)block_size*=2U;
+ else if(log==2)block_size*=4U;
  serial_debug("EXT2_BLOCKSIZE_SET\n");
+ serial_hex32(block_size);
  total_inodes=u32(super_buf+0);
  serial_debug("EXT2_INODES_READ\n");
  total_blocks=u32(super_buf+4);
