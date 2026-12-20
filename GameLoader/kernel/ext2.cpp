@@ -13,7 +13,7 @@ static uint32_t u32(const uint8_t*p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(
 static bool wait_ata(bool drq){for(uint32_t i=0;i<1000000;++i){uint8_t s=inb(STATUS);if(!s||(s&0x80))continue;if(s&0x21)return false;if(!drq||(s&8))return true;}return false;}
 static bool read_sector(uint32_t lba,uint8_t*out){
  if(lba>=0x10000000U)return false;outb(DRIVE,uint8_t(0xE0|((lba>>24)&15)));
- for(volatile uint32_t d=0;d<1000;++d)__asm__ volatile("pause");
+ for(uint32_t d=0;d<1000;++d)__asm__ volatile("pause");
  outb(COUNT,1);outb(LBA0,uint8_t(lba));outb(LBA1,uint8_t(lba>>8));outb(LBA2,uint8_t(lba>>16));outb(COMMAND,0x20);
  if(!wait_ata(true))return false;
  for(uint32_t i=0;i<256;++i){uint16_t w=inw(DATA);out[i*2]=uint8_t(w);out[i*2+1]=uint8_t(w>>8);}
