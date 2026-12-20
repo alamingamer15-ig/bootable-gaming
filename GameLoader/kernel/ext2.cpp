@@ -175,7 +175,7 @@ static bool truncate_inode(uint8_t*ino){
  p32(ino+28,0);p32(ino+4,0);p32(ino+108,0);return true;
 }
 static bool lookup(uint32_t dir,const char*name,size_t n,uint32_t*out){
- alignas(16) uint8_t ino[256],entry[256];if(!read_inode(dir,ino))return false;
+ alignas(16) uint8_t ino[256],entry[272];if(!read_inode(dir,ino))return false;
  uint32_t size=u32(ino+4),off=0;
  while(off+8<=size){if(!inode_read(ino,off,entry,8))return false;uint32_t child=u32(entry);uint16_t rec=u16(entry+4);uint8_t namelen=entry[6];
   if(rec<8||(rec&3)||off+rec>size||namelen>rec-8)return false;
@@ -191,7 +191,7 @@ static bool resolve(const char*path,uint32_t*out){
  }*out=current;return true;
 }
 static bool add_dir_entry(uint32_t parent,const char*name,size_t n,uint32_t child){
- alignas(16) uint8_t dir[256],entry[256];if(!read_inode(parent,dir))return false;
+ alignas(16) uint8_t dir[256],entry[272];if(!read_inode(parent,dir))return false;
  uint32_t size=u32(dir+4),off=0;
  while(off<size){
   if(!inode_read(dir,off,entry,8))return false;uint16_t rec=u16(entry+4);uint8_t oldlen=entry[6];
